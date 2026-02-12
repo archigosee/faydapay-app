@@ -28,4 +28,23 @@ class ApiService {
       throw Exception('Failed to fetch FaydaScore: ${response.statusCode}');
     }
   }
+
+  /// [GOLDEN FEATURE 2] CIBA Consent Flow
+  /// Polls for pending consent requests (Simulated Push)
+  Future<List<dynamic>> getPendingConsents(String faydaSub) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/user/consent/pending?sub=$faydaSub'),
+    );
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body);
+    }
+    return [];
+  }
+
+  Future<void> approveConsent(String consentID) async {
+    await http.post(
+      Uri.parse('$_baseUrl/user/consent/approve'),
+      body: jsonEncode({'consent_id': consentID}),
+    );
+  }
 }

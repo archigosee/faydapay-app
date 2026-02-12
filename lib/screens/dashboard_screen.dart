@@ -1,3 +1,4 @@
+import 'dart:async'; // For Timer
 import 'package:flutter/material.dart';
 import '../models/credit_profile.dart';
 import '../services/api_service.dart';
@@ -19,10 +20,86 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoading = true;
   String? _error;
 
+  Timer? _consentPollTimer;
+
   @override
   void initState() {
     super.initState();
     _fetchScore();
+    _startConsentPolling();
+  }
+
+  @override
+  void dispose() {
+    _consentPollTimer?.cancel();
+    super.dispose();
+  }
+
+  // [GOLDEN FEATURE 2] Simulated Push Notification (CIBA)
+  void _startConsentPolling() {
+    // Check every 5 seconds if a bank is requesting access
+    _consentPollTimer = Timer.periodic(const Duration(seconds: 5), (
+      timer,
+    ) async {
+      // In prod, use real Fayda Sub from Auth token
+      try {
+        final requests = await _api.getPendingConsents('demo-fayda-sub');
+        if (requests.isNotEmpty && mounted) {
+          _showConsentDialog(requests.first);
+        }
+      } catch (e) {
+        // Silent fail on polling error
+      }
+    });
+  }
+
+  Future<void> _showConsentDialog(dynamic request) async {
+    // Pause polling while dialog is open to avoid spam
+    _consentPollTimer?.cancel();
+
+    final approved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.shield, color: Color(0xFF1A4A8E)),
+            SizedBox(width: 8),
+            Text('Access Request'),
+          ],
+        ),
+        content: Text(
+          '${request['bank_id']} is requesting to view your credit score.\n\n'
+          'Do you approve this access?',
+          style: const TextStyle(fontSize: 16),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Deny', style: TextStyle(color: Colors.red)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1A4A8E),
+            ),
+            child: const Text('Approve', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (approved == true) {
+      await _api.approveConsent(request['id']);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Access Granted. Trust Badge secured.')),
+        );
+      }
+    }
+
+    // Resume polling
+    _startConsentPolling();
   }
 
   Future<void> _fetchScore() async {

@@ -32,7 +32,7 @@ class AuthService {
   /// On success, the JWT access token is stored securely on the device.
   Future<bool> loginWithFayda() async {
     try {
-      final AuthorizationTokenResponse? result = await _appAuth
+      final AuthorizationTokenResponse result = await _appAuth
           .authorizeAndExchangeCode(
             AuthorizationTokenRequest(
               _clientId,
