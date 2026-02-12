@@ -6,14 +6,26 @@ class AuthService {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   // 2026 Fayda Sandbox Endpoints
+  // [MODIFIED] Simulator Toggle
+  static const bool useSimulator = true; // Set to false for production/eSignet
+
   final String _clientId = 'faydapay_mobile_001';
   final String _redirectUrl = 'com.faydapay.auth:/oauth2redirect';
 
-  // Direct endpoint configuration (bypasses DNS-dependent discovery)
-  static const _serviceConfig = AuthorizationServiceConfiguration(
-    authorizationEndpoint: 'https://esignet.id.et/authorize',
-    tokenEndpoint: 'https://esignet.id.et/token',
-  );
+  // Dynamic Endpoints based on mode
+  AuthorizationServiceConfiguration get _serviceConfig {
+    if (useSimulator) {
+      // Android Emulator loopback to host machine
+      return const AuthorizationServiceConfiguration(
+        authorizationEndpoint: 'http://10.0.2.2:8081/authorize',
+        tokenEndpoint: 'http://10.0.2.2:8081/token',
+      );
+    }
+    return const AuthorizationServiceConfiguration(
+      authorizationEndpoint: 'https://esignet.id.et/authorize',
+      tokenEndpoint: 'https://esignet.id.et/token',
+    );
+  }
 
   /// Initiates the OIDC/PKCE login flow with the Fayda eSignet portal.
   /// Uses serviceConfiguration to bypass .well-known discovery (DNS workaround).
