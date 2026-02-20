@@ -43,7 +43,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ) async {
       // In prod, use real Fayda Sub from Auth token
       try {
-        final requests = await _api.getPendingConsents('demo-fayda-sub');
+        final requests = await _api.getPendingConsents('fayda_8822_9911');
         if (requests.isNotEmpty && mounted) {
           _showConsentDialog(requests.first);
         }
@@ -109,8 +109,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
 
     try {
-      // In production, replace with the real Fayda sub from the JWT claims
-      final profile = await _api.getMyScore('demo-fayda-sub');
+      // Simulator user (Abebe); in production use sub from JWT
+      final profile = await _api.getMyScore('fayda_8822_9911');
       setState(() {
         _profile = profile;
         _isLoading = false;
