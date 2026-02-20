@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../config/app_config.dart';
 import '../models/credit_profile.dart';
 
 /// Service for communicating with the FaydaPay Go backend.
 /// Uses the JWT token stored by AuthService for authenticated requests.
 class ApiService {
-  // For physical device testing, replace with your machine's local IP
-  final String _baseUrl = 'http://10.0.2.2:8080/v1'; // Android emulator → host
+  final String _baseUrl = 'http://$kBackendHost:8080/v1';
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   /// Fetches the authenticated user's FaydaScore from the Go backend.
