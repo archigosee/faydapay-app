@@ -2,6 +2,21 @@ import 'package:flutter/material.dart';
 import '../services/auth_service.dart';
 import 'dashboard_screen.dart';
 
+// Localized strings — replace with proper i18n package in production
+const _kSubtitle = 'Your Identity, Your Credit.';
+const _kSubtitleAm = 'ማንነትዎ፣ ብድርዎ።';
+const _kLoginBtn = 'Login with Fayda ID';
+const _kLoginBtnAm = 'በፋይዳ መታወቂያ ግቡ';
+const _kWhatIsFayda = 'What is Fayda ID?';
+const _kFaydaExplain =
+    'Fayda ID is Ethiopia\'s National Digital Identity. '
+    'FaydaPay uses it to verify you and build your credit profile — '
+    'without ever storing your ID number.';
+const _kFaydaExplainAm =
+    'ፋይዳ ማንነት የኢትዮጵያ ብሔራዊ ዲጂታል መታወቂያ ነው። '
+    'FaydaPay ያንን  ለማረጋገጥ እና ብድር መዝገቦን ለመገንባት ይጠቀምበታል — '
+    'ቁጥርዎን ሳናስቀምጥ።';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -38,24 +53,155 @@ class _LoginScreenState extends State<LoginScreen>
 
   Future<void> _handleLogin() async {
     setState(() => _isLoading = true);
-    final success = await _authService.loginWithFayda();
-    setState(() => _isLoading = false);
-
-    if (mounted) {
+    try {
+      final success = await _authService.loginWithFayda();
+      if (!mounted) return;
       if (success) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const DashboardScreen()),
         );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('❌ Login failed. Please try again.'),
-            backgroundColor: Color(0xFFE74C3C),
-          ),
-        );
       }
+    } catch (e) {
+      if (!mounted) return;
+      _showAuthError(e.toString());
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showAuthError(String detail) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20)],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEE2E2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.lock_outline,
+                color: Color(0xFFDC2626),
+                size: 24,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Authentication Failed',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF111827),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Could not connect to Fayda eSignet. Please check your connection and try again.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: Color(0xFF6B7280),
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _handleLogin();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1A4A8E),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Try Again',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: Color(0xFF6B7280)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showFaydaInfo() {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.info_outline, color: Color(0xFF1A4A8E), size: 20),
+            SizedBox(width: 8),
+            Text(
+              _kWhatIsFayda,
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+        content: const Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _kFaydaExplain,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.5,
+                color: Color(0xFF374151),
+              ),
+            ),
+            SizedBox(height: 12),
+            Text(
+              _kFaydaExplainAm,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: Color(0xFF6B7280),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Got it'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -97,10 +243,15 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Your Identity, Your Credit.',
+                  _kSubtitle,
                   style: TextStyle(fontSize: 16, color: Color(0xFF666666)),
                 ),
-                const SizedBox(height: 60),
+                const SizedBox(height: 4),
+                const Text(
+                  _kSubtitleAm,
+                  style: TextStyle(fontSize: 14, color: Color(0xFF9CA3AF)),
+                ),
+                const SizedBox(height: 52),
 
                 // Login Button
                 SizedBox(
@@ -117,7 +268,7 @@ class _LoginScreenState extends State<LoginScreen>
                         0.6,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       elevation: 4,
                     ),
@@ -130,17 +281,54 @@ class _LoginScreenState extends State<LoginScreen>
                               strokeWidth: 2.5,
                             ),
                           )
-                        : const Text(
-                            'Login with Fayda ID',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        : const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _kLoginBtn,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                _kLoginBtnAm,
+                                style: TextStyle(
+                                  color: Color(0xAAFFFFFF),
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
                           ),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 16),
+
+                // "What is Fayda ID?" info link
+                GestureDetector(
+                  onTap: _showFaydaInfo,
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.help_outline,
+                        size: 15,
+                        color: Color(0xFF1A4A8E),
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        _kWhatIsFayda,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF1A4A8E),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 36),
 
                 // Compliance Footer
                 const Text(
