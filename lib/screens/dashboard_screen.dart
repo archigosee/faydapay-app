@@ -1,7 +1,10 @@
 import 'dart:async'; // For Timer
 import 'package:flutter/material.dart';
+import '../config/app_config.dart';
 import '../models/credit_profile.dart';
-import '../services/api_service.dart';
+import '../services/faydapay_api.dart';
+import '../services/session.dart';
+import 'login_screen.dart';
 import '../widgets/credit_score_gauge.dart';
 
 /// The Dashboard screen displayed after a successful Fayda login.
@@ -15,8 +18,13 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final ApiService _api = ApiService();
+  final FaydaPayApi _api = createApi();
+  // Falls back to the simulator citizen Abebe if no session sub is known.
+  String get _sub => Session.faydaSub ?? 'fayda_8822_9911';
+  static const double _loanAmount = 5000;
   CreditProfile? _profile;
+  double _wallet = 0;
+  final List<LoanResult> _transactions = [];
   bool _isLoading = true;
   String? _error;
 
@@ -43,7 +51,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ) async {
       // In prod, use real Fayda Sub from Auth token
       try {
-        final requests = await _api.getPendingConsents('fayda_8822_9911');
+        final requests = await _api.getPendingConsents(_sub);
         if (requests.isNotEmpty && mounted) {
           _showConsentDialog(requests.first);
         }
@@ -89,7 +97,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
 
-    if (approved == true) {
+    if (approved != true) {
+      await _api.denyConsent(request['id']);
+    } else {
       await _api.approveConsent(request['id']);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,12 +120,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     try {
       // Simulator user (Abebe); in production use sub from JWT
-      final profile = await _api.getMyScore('fayda_8822_9911');
+      final profile = await _api.getMyScore(_sub);
+      final wallet = await _api.getWalletBalance(_sub);
+      if (!mounted) return;
       setState(() {
         _profile = profile;
+        _wallet = wallet;
         _isLoading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -130,7 +144,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: const Text('Confirm Loan Request'),
         content: Text(
           'Apply for a 5,000 ETB micro-loan?\n\n'
-          'Your credit limit: ${_profile!.limit.toStringAsFixed(0)} ETB',
+          'Your borrowing power: ${_profile!.netBorrowingPower.toStringAsFixed(0)} ETB'
+          '${kDemoMode ? '\n\nDemo: mock payment, no real money moves.' : ''}',
         ),
         actions: [
           TextButton(
@@ -167,7 +182,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             SizedBox(width: 12),
-            Text('Processing your loan via Telebirr...'),
+            Text(kDemoMode
+                ? 'Processing via mock Telebirr (demo)...'
+                : 'Processing your loan via Telebirr...'),
           ],
         ),
         duration: Duration(seconds: 2),
@@ -175,9 +192,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
 
-    // Simulate backend call delay
-    await Future.delayed(const Duration(seconds: 2));
+    LoanResult result;
+    try {
+      result = await _api.requestLoan(_sub, _loanAmount);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.block, color: Color(0xFFE74C3C), size: 48),
+          title: const Text('Loan Declined'),
+          content: Text(e.toString().replaceFirst('Exception: ', '')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
 
+    if (!mounted) return;
+    setState(() => _transactions.insert(0, result));
+    await _fetchScore();
     if (!mounted) return;
 
     // Show success modal
@@ -190,9 +230,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           size: 48,
         ),
         title: const Text('Loan Approved!'),
-        content: const Text(
-          '5,000 ETB has been sent to your Telebirr wallet.\n\n'
-          'Transaction logged for NBE compliance.',
+        content: Text(
+          '${result.amount.toStringAsFixed(0)} ETB has been sent to your '
+          '${kDemoMode ? 'demo ' : ''}Telebirr wallet.\n\n'
+          'Transaction ${result.transactionId}',
         ),
         actions: [
           ElevatedButton(
@@ -220,6 +261,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
         backgroundColor: const Color(0xFF1A4A8E),
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout),
+            onPressed: () {
+              Session.clear();
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: _buildBody(),
     );
@@ -297,9 +351,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ],
             ),
-            child: const Column(
+            child: Column(
               children: [
-                Text(
+                if (Session.displayName != null) ...[
+                  Text(
+                    'Selam, ${Session.displayName}',
+                    style: const TextStyle(fontSize: 15, color: Color(0xFF374151)),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                const Text(
                   'Your Financial Passport',
                   style: TextStyle(
                     fontSize: 20,
@@ -307,10 +368,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     color: Color(0xFF1A4A8E),
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Powered by Fayda National ID',
-                  style: TextStyle(fontSize: 13, color: Color(0xFF999999)),
+                  kDemoMode
+                      ? 'Demo · mock Fayda e-KYC'
+                      : 'Powered by Fayda National ID',
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF999999)),
                 ),
               ],
             ),
@@ -333,6 +396,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             child: CreditScoreGauge(profile: _profile!),
           ),
+          const SizedBox(height: 16),
+          _buildSummaryCard(),
           const SizedBox(height: 24),
 
           // Loan Request Button
@@ -361,10 +426,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Disbursed via Telebirr · NBE Compliant',
+            kDemoMode
+                ? 'Demo: mock Telebirr rail · no real money'
+                : 'Disbursed via Telebirr · NBE Compliant',
             style: TextStyle(fontSize: 12, color: Colors.grey[500]),
             textAlign: TextAlign.center,
           ),
+        ],
+      ),
+    );
+  }
+  Widget _row(String label, String value, {Color? color}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(label, style: const TextStyle(color: Color(0xFF6B7280))),
+            ),
+            Text(
+              value,
+              style: TextStyle(fontWeight: FontWeight.w600, color: color),
+            ),
+          ],
+        ),
+      );
+
+  Widget _buildSummaryCard() {
+    final p = _profile!;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _row('Credit limit', '${p.limit.toStringAsFixed(0)} ETB'),
+          _row('Cross-bank debt', '${p.globalDebt.toStringAsFixed(0)} ETB',
+              color: p.globalDebt > 0 ? const Color(0xFFE67E22) : null),
+          _row('Borrowing power', '${p.netBorrowingPower.toStringAsFixed(0)} ETB',
+              color: const Color(0xFF1A4A8E)),
+          const Divider(),
+          _row(kDemoMode ? 'Demo wallet' : 'Wallet',
+              '${_wallet.toStringAsFixed(0)} ETB',
+              color: const Color(0xFF2ECC71)),
+          for (final t in _transactions)
+            _row('  ${t.transactionId}', '+${t.amount.toStringAsFixed(0)} ETB'),
         ],
       ),
     );

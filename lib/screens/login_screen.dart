@@ -1,5 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../config/app_config.dart';
+import '../demo/demo_data.dart';
 import '../services/auth_service.dart';
+import '../services/session.dart';
 import 'dashboard_screen.dart';
 
 // Localized strings — replace with proper i18n package in production
@@ -51,17 +56,72 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
+  void _goToDashboard() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const DashboardScreen()),
+    );
+  }
+
+  /// Demo mode: pick a FAKE identity instead of the real eSignet flow.
+  Future<void> _handleDemoLogin() async {
+    final picked = await showModalBottomSheet<DemoIdentity>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          children: [
+            const Text(
+              'Choose a demo identity',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Fictional people for demo only. No real Fayda data is used.',
+              style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 8),
+            for (final d in kDemoIdentities)
+              ListTile(
+                key: Key('demo-${d.sub}'),
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0x1A1A4A8E),
+                  child: Text(d.name[0]),
+                ),
+                title: Text(d.name),
+                subtitle: Text('${d.maskedFin} · score ${d.score} (${d.tierHint})'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pop(ctx, d),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _isLoading = true);
+    await Future.delayed(const Duration(milliseconds: 700)); // mock e-KYC
+    Session.faydaSub = picked.sub;
+    Session.displayName = picked.name;
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    _goToDashboard();
+  }
+
+  Future<void> _downloadApk() async {
+    await launchUrl(Uri.parse(kApkDownloadPath), webOnlyWindowName: '_self');
+  }
+
   Future<void> _handleLogin() async {
+    if (kDemoMode) return _handleDemoLogin();
     setState(() => _isLoading = true);
     try {
       final success = await _authService.loginWithFayda();
       if (!mounted) return;
-      if (success) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const DashboardScreen()),
-        );
-      }
+      Session.faydaSub = await _authService.getFaydaSub();
+      if (!mounted) return;
+      if (success) _goToDashboard();
     } catch (e) {
       if (!mounted) return;
       _showAuthError(e.toString());
@@ -211,8 +271,8 @@ class _LoginScreenState extends State<LoginScreen>
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 30),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -330,16 +390,30 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
                 const SizedBox(height: 36),
 
+                if (kIsWeb) ...[
+                  OutlinedButton.icon(
+                    key: const Key('download-apk'),
+                    onPressed: _downloadApk,
+                    icon: const Icon(Icons.android),
+                    label: const Text('Download Android APK'),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+
                 // Compliance Footer
-                const Text(
-                  'Authorized by National ID Program of Ethiopia',
-                  style: TextStyle(fontSize: 12, color: Color(0xFF999999)),
+                Text(
+                  kDemoMode
+                      ? 'DEMO MODE · fake identities · mock payments'
+                      : 'Authorized by National ID Program of Ethiopia',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF999999)),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Secured by NIDP eSignet · MOSIP Standards',
-                  style: TextStyle(fontSize: 11, color: Color(0xFFBBBBBB)),
+                Text(
+                  kDemoMode
+                      ? 'Portfolio demo, not affiliated with NIDP. No real money or ID data.'
+                      : 'Secured by NIDP eSignet · MOSIP Standards',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFFBBBBBB)),
                   textAlign: TextAlign.center,
                 ),
               ],
