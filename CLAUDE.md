@@ -51,16 +51,19 @@
 - [x] Demo mode: fake identities, mock e-KYC, mock API + payment rail, DEMO ribbon
 - [x] Tests (widget + mock API) pass; analyze clean
 - [x] README with demo flow + run/build/deploy
-- [ ] Android release APK builds (`flutter build apk --release`)
-- [ ] Web demo deployed to Vercel with APK at /downloads/faydapay-demo.apk
-- [ ] GitHub release with APK attached
+- [x] Android release APK builds (debug signing), v0.1.0, 43.4 MB
+- [x] Web demo live: https://faydapay-demo.vercel.app
+- [x] APK: https://faydapay-demo.vercel.app/downloads/faydapay-demo.apk (v0.1.0)
+- [x] GitHub release v0.1.0 with APK attached
 - [ ] Transaction history / wallet screen polish (optional)
 
 ## 8. Gotchas
-- Windows needs Developer Mode (symlinks) for plugin builds; web/test work without it.
-- Android SDK licenses not all accepted (`flutter doctor --android-licenses`, Kaleab must accept).
+- Release APK build is SLOW (~22 min on first run); run it in the background.
+- `flutter pub get` warns about Developer Mode/symlinks; it failed once, then passed on retry. Web/test fine.
+- Android SDK licenses not all accepted per flutter doctor, but the APK still built.
+- Rebuild APK + `bash scripts/deploy_web.sh` + new gh release whenever app features change.
 - flutter_appauth has no web impl; web only works in demo mode.
 - Generated plugin registrant files (linux/macos/windows) change on pub get; commit them.
 
 ## 9. Last updated
-- 2026-11-04: first CLAUDE.md; added demo mode, mock API, tests, README, deploy script.
+- 2026-11-04: first CLAUDE.md; demo mode, mock API, tests, README; deployed web + APK v0.1.0.
