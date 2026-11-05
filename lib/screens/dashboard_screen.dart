@@ -5,6 +5,8 @@ import '../models/credit_profile.dart';
 import '../services/faydapay_api.dart';
 import '../services/session.dart';
 import 'login_screen.dart';
+import 'wallet_screen.dart';
+import '../utils/format.dart';
 import '../widgets/credit_score_gauge.dart';
 
 /// The Dashboard screen displayed after a successful Fayda login.
@@ -24,7 +26,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   static const double _loanAmount = 5000;
   CreditProfile? _profile;
   double _wallet = 0;
-  final List<LoanResult> _transactions = [];
   bool _isLoading = true;
   String? _error;
 
@@ -144,7 +145,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: const Text('Confirm Loan Request'),
         content: Text(
           'Apply for a 5,000 ETB micro-loan?\n\n'
-          'Your borrowing power: ${_profile!.netBorrowingPower.toStringAsFixed(0)} ETB'
+          'Your borrowing power: ${formatEtb(_profile!.netBorrowingPower)}'
           '${kDemoMode ? '\n\nDemo: mock payment, no real money moves.' : ''}',
         ),
         actions: [
@@ -216,7 +217,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     if (!mounted) return;
-    setState(() => _transactions.insert(0, result));
     await _fetchScore();
     if (!mounted) return;
 
@@ -231,7 +231,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         title: const Text('Loan Approved!'),
         content: Text(
-          '${result.amount.toStringAsFixed(0)} ETB has been sent to your '
+          '${formatEtb(result.amount)} has been sent to your '
           '${kDemoMode ? 'demo ' : ''}Telebirr wallet.\n\n'
           'Transaction ${result.transactionId}',
         ),
@@ -436,6 +436,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+  Future<void> _openWallet() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => WalletScreen(faydaSub: _sub)),
+    );
+    if (mounted) _fetchScore();
+  }
+
   Widget _row(String label, String value, {Color? color}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
@@ -463,17 +470,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row('Credit limit', '${p.limit.toStringAsFixed(0)} ETB'),
-          _row('Cross-bank debt', '${p.globalDebt.toStringAsFixed(0)} ETB',
+          _row('Credit limit', formatEtb(p.limit)),
+          _row('Cross-bank debt', formatEtb(p.globalDebt),
               color: p.globalDebt > 0 ? const Color(0xFFE67E22) : null),
-          _row('Borrowing power', '${p.netBorrowingPower.toStringAsFixed(0)} ETB',
+          _row('Borrowing power', formatEtb(p.netBorrowingPower),
               color: const Color(0xFF1A4A8E)),
           const Divider(),
           _row(kDemoMode ? 'Demo wallet' : 'Wallet',
-              '${_wallet.toStringAsFixed(0)} ETB',
+              formatEtb(_wallet),
               color: const Color(0xFF2ECC71)),
-          for (final t in _transactions)
-            _row('  ${t.transactionId}', '+${t.amount.toStringAsFixed(0)} ETB'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              key: const Key('open-wallet'),
+              onPressed: _openWallet,
+              icon: const Icon(Icons.receipt_long, size: 18),
+              label: const Text('Wallet & history'),
+            ),
+          ),
         ],
       ),
     );

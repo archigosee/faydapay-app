@@ -19,6 +19,9 @@ instant micro-loans paid to a mobile wallet.
 3. After a few seconds a demo bank asks for access to your score; approve or deny.
 4. Tap **Apply for 5,000 ETB Loan**. The mock rail credits the demo wallet, or declines
    the loan if it exceeds your borrowing power (try Dawit Mulugeta).
+5. Tap **Wallet & history**: demo balance, money in/out, and the transaction list with
+   filters (All / Money in / Money out / Loans) and sort (Newest / Oldest / Largest).
+   Tigist Haile starts with an empty wallet to show the empty state.
 
 ## Run locally
 ```bash
@@ -44,4 +47,5 @@ bash scripts/deploy_web.sh     # flutter build web + APK -> Vercel static site
 - `lib/services/faydapay_api.dart`: API interface; `api_service.dart` (HTTP) and
   `mock_api_service.dart` (demo)
 - `lib/demo/demo_data.dart`: fake identities
-- `lib/screens/`: login + dashboard
+- `lib/screens/`: login, dashboard, wallet (history)
+- `lib/utils/format.dart`: ETB amount and date formatting

@@ -1,5 +1,6 @@
 import '../demo/demo_data.dart';
 import '../models/credit_profile.dart';
+import '../models/wallet_transaction.dart';
 import 'faydapay_api.dart';
 
 /// In-app mock of faydapay-backend for demo mode.
@@ -8,11 +9,54 @@ import 'faydapay_api.dart';
 /// wallet held in memory. NO real money, NO real identity data.
 class MockApiService implements FaydaPayApi {
   final Map<String, double> _wallet = {};
+  final Map<String, List<WalletTransaction>> _history = {};
   final Map<String, double> _newDebt = {};
   final Set<String> _consentShown = {};
   final Duration latency;
 
   MockApiService({this.latency = const Duration(milliseconds: 600)});
+
+  /// Fake seeded history per identity (Tigist starts empty to show the
+  /// empty state). Balance = sum of seeded amounts.
+  static List<WalletTransaction> _seed(String sub) {
+    final now = DateTime.now();
+    WalletTransaction t(int n, TxType type, double amt, int daysAgo, String d,
+            [TxStatus st = TxStatus.completed]) =>
+        WalletTransaction(
+          id: 'DEMO-TX-${sub.substring(sub.length - 4)}$n',
+          type: type,
+          amount: amt,
+          timestamp: now.subtract(Duration(days: daysAgo, hours: n * 3)),
+          description: d,
+          status: st,
+        );
+    switch (sub) {
+      case 'fayda_6644_1100':
+        return [];
+      case 'fayda_7755_3322':
+        return [
+          t(1, TxType.topUp, 600, 9, 'Top-up from demo bank account'),
+          t(2, TxType.airtime, -50, 4, 'Airtime (demo)'),
+          t(3, TxType.payment, -1250, 2, 'Rent share (demo)', TxStatus.failed),
+        ];
+      default:
+        return [
+          t(1, TxType.topUp, 2500, 12, 'Top-up from demo bank account'),
+          t(2, TxType.payment, -845.5, 8, 'Demo Supermarket, Bole'),
+          t(3, TxType.airtime, -100, 5, 'Airtime (demo)'),
+          t(4, TxType.payment, -320, 1, 'Demo Taxi Co.'),
+          t(5, TxType.payment, -60, 0, 'Demo Coffee House', TxStatus.pending),
+        ];
+    }
+  }
+
+  List<WalletTransaction> _hist(String sub) => _history.putIfAbsent(sub, () {
+        final h = _seed(sub);
+        _wallet[sub] = h
+            .where((x) => x.status != TxStatus.failed)
+            .fold<double>(0, (a, x) => a + x.amount);
+        return h;
+      });
 
   DemoIdentity _id(String sub) =>
       demoIdentityBySub(sub) ?? kDemoIdentities.first;
@@ -79,13 +123,29 @@ class MockApiService implements FaydaPayApi {
       );
     }
     _newDebt[faydaSub] = (_newDebt[faydaSub] ?? 0) + amount;
+    final hist = _hist(faydaSub);
     final balance = (_wallet[faydaSub] ?? 0) + amount;
     _wallet[faydaSub] = balance;
     final tx = 'DEMO-TX-${DateTime.now().millisecondsSinceEpoch % 1000000}';
+    hist.add(WalletTransaction(
+      id: tx,
+      type: TxType.loanDisbursement,
+      amount: amount,
+      timestamp: DateTime.now(),
+      description: 'FaydaPay micro-loan via mock Telebirr',
+    ));
     return LoanResult(tx, amount, balance);
   }
 
   @override
-  Future<double> getWalletBalance(String faydaSub) async =>
-      _wallet[faydaSub] ?? 0;
+  Future<double> getWalletBalance(String faydaSub) async {
+    _hist(faydaSub);
+    return _wallet[faydaSub] ?? 0;
+  }
+
+  @override
+  Future<List<WalletTransaction>> getTransactions(String faydaSub) async {
+    await Future.delayed(latency);
+    return List.unmodifiable(_hist(faydaSub));
+  }
 }

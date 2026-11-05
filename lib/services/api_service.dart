@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
 import '../models/credit_profile.dart';
 import 'faydapay_api.dart';
+import '../models/wallet_transaction.dart';
 
 /// Real HTTP client for the FaydaPay Go backend (used when DEMO_MODE=false).
 /// Uses the JWT token stored by AuthService for authenticated requests.
@@ -70,4 +71,8 @@ class ApiService implements FaydaPayApi {
 
   @override
   Future<double> getWalletBalance(String faydaSub) async => 0;
+
+  /// Backend has no wallet-history route yet.
+  @override
+  Future<List<WalletTransaction>> getTransactions(String faydaSub) async => [];
 }

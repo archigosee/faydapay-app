@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_gauges/gauges.dart';
 import '../models/credit_profile.dart';
+import '../utils/format.dart';
 
 /// A radial gauge visualization for the FaydaScore.
 /// Color-coded arc: Red (high risk) → Orange (moderate) → Green (prime).
@@ -115,7 +116,7 @@ class CreditScoreGauge extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '${profile.limit.toStringAsFixed(0)} ETB',
+          formatEtb(profile.limit),
           style: const TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w900,
