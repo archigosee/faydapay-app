@@ -1,5 +1,6 @@
 import '../config/app_config.dart';
 import '../models/credit_profile.dart';
+import '../models/wallet_transaction.dart';
 import 'api_service.dart';
 import 'mock_api_service.dart';
 
@@ -21,6 +22,7 @@ abstract class FaydaPayApi {
   Future<void> denyConsent(String consentID);
   Future<LoanResult> requestLoan(String faydaSub, double amount);
   Future<double> getWalletBalance(String faydaSub);
+  Future<List<WalletTransaction>> getTransactions(String faydaSub);
 }
 
 FaydaPayApi? _instance;

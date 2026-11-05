@@ -32,6 +32,9 @@
 - `lib/demo/demo_data.dart` — fake identities (mirror backend idp/citizens.go)
 - `lib/screens/login_screen.dart` — login; demo identity picker; web "Download Android APK"
 - `lib/screens/dashboard_screen.dart` — gauge, summary card, consent polling, loan flow
+- `lib/screens/wallet_screen.dart` — balance, history, filter chips, sort, loading/error/empty
+- `lib/models/wallet_transaction.dart` — WalletTransaction (signed amount, type, status)
+- `lib/utils/format.dart` — formatEtb (`1,174.50 ETB`), formatDateTime
 - `lib/widgets/credit_score_gauge.dart` — radial gauge; recommendation labels
 - `scripts/deploy_web.sh` — web deploy
 
@@ -41,21 +44,23 @@
   and maps risk_tier → PRIME_BORROWER / STANDARD_BORROWER / HIGH_RISK / OVER_LEVERAGED.
 - Mock rules: limit = score×100; borrowing power = limit − debt; loan > power → declined.
 - Consent: dashboard polls every 5 s; mock returns one request per identity per session.
+- Wallet: mock seeds history per identity (Tigist empty); balance = sum excl. failed; loans append a tx.
+  HTTP impl returns [] (backend has no wallet route).
 
 ## 6. Conventions
 - Colors: primary 0xFF1A4A8E, success 0xFF2ECC71, bg 0xFFF4F7F6. Amharic strings inline in login.
-- Errors: exceptions → dialog / error view with Retry. Guard setState with `mounted`.
+- Money: always `formatEtb()`, never toStringAsFixed. Errors: exceptions → dialog / error view with Retry. Guard setState with `mounted`.
 - Demo-only copy behind `kDemoMode`; never claim NIDP affiliation in demo builds.
 
 ## 7. MVP checklist
 - [x] Demo mode: fake identities, mock e-KYC, mock API + payment rail, DEMO ribbon
 - [x] Tests (widget + mock API) pass; analyze clean
 - [x] README with demo flow + run/build/deploy
-- [x] Android release APK builds (debug signing), v0.1.0, 43.4 MB
+- [x] Android release APK builds (debug signing), v0.1.1 (pubspec 0.1.1+2)
 - [x] Web demo live: https://faydapay-demo.vercel.app
-- [x] APK: https://faydapay-demo.vercel.app/downloads/faydapay-demo.apk (v0.1.0)
-- [x] GitHub release v0.1.0 with APK attached
-- [ ] Transaction history / wallet screen polish (optional)
+- [x] APK: https://faydapay-demo.vercel.app/downloads/faydapay-demo.apk (v0.1.1)
+- [x] GitHub releases v0.1.0, v0.1.1 with APK attached
+- [x] Wallet + transaction history screen (empty/loading/error, ETB format, filter/sort)
 
 ## 8. Gotchas
 - Release APK build is SLOW (~22 min on first run); run it in the background.
@@ -63,7 +68,8 @@
 - Android SDK licenses not all accepted per flutter doctor, but the APK still built.
 - Rebuild APK + `bash scripts/deploy_web.sh` + new gh release whenever app features change.
 - flutter_appauth has no web impl; web only works in demo mode.
+- Widget tests: ListView is lazy in the 800x600 test surface; assert on top items only.
 - Generated plugin registrant files (linux/macos/windows) change on pub get; commit them.
 
 ## 9. Last updated
-- 2026-11-04: first CLAUDE.md; demo mode, mock API, tests, README; deployed web + APK v0.1.0.
+- 2026-11-05: wallet/history screen, formatEtb, seeded mock history, tests; APK v0.1.1 + web redeploy.
