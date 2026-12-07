@@ -1,11 +1,11 @@
 {
-    "name": "faydapay_app",
-    "short_name": "faydapay_app",
+    "name": "FaydaPay demo",
+    "short_name": "FaydaPay",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F4F7F6",
+    "theme_color": "#1A4A8E",
+    "description": "Turn a Fayda digital ID into a portable credit profile (demo, fictional data).",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
